@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salon BGM</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salon BGM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+  :root{--bg:#14110f;--card:#221d19;--ink:#f3ece4;--sub:#a89c90;--acc:#d9a66b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans",sans-serif}
+  header{padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+  h1{font-size:20px;margin:0;letter-spacing:.08em;font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap;padding:0 20px 10px;align-items:center}
+  .lbl{color:var(--sub);font-size:13px;width:56px}
+  .chip{border:1px solid #4a4038;background:none;color:var(--ink);padding:12px 20px;border-radius:999px;font-size:17px;cursor:pointer}
+  .chip.on{background:var(--acc);color:#1a130c;border-color:var(--acc);font-weight:600}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;padding:16px 20px 190px}
+  .card{background:var(--card);border-radius:14px;overflow:hidden;cursor:pointer;border:2px solid transparent}
+  .card.playing{border-color:var(--acc)}
+  .card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+  .card .b{padding:12px 14px}
+  .card .t{font-size:15px;line-height:1.4;max-height:4.2em;overflow:hidden}
+  .tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .tag{font-size:12px;color:var(--acc);border:1px solid #5a4631;border-radius:6px;padding:2px 8px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#0d0b0a;border-top:1px solid #3a322b;padding:12px 20px;display:flex;align-items:center;gap:16px}
+  #player{width:160px;height:90px;flex:none;border-radius:8px;overflow:hidden;background:#000}
+  .now{flex:1;min-width:0}
+  .now .n{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .now .s{font-size:12px;color:var(--sub);margin-top:4px}
+  .ctl button{width:64px;height:64px;border-radius:50%;border:none;background:var(--acc);color:#1a130c;font-size:26px;cursor:pointer;margin-left:8px}
+  .ctl button.sm{width:52px;height:52px;font-size:20px;background:#3a322b;color:var(--ink)}
+  .ctl button.on{background:var(--acc);color:#1a130c}
+  @media(max-width:900px){.bar{flex-wrap:wrap;gap:8px 12px}.now{order:-1;flex:1 1 100%}.ctl{flex:1;display:flex;justify-content:flex-end}main{padding-bottom:240px}}
+  dialog{background:var(--card);color:var(--ink);border:none;border-radius:14px;padding:20px;width:min(520px,92vw)}
+  dialog input,dialog select{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px solid #4a4038;background:#14110f;color:var(--ink);font-size:16px}
+  .small{background:none;border:1px solid #4a4038;color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<header><h1>SALON BGM</h1><button class="small" id="addBtn">＋ 追加</button></header>
+<div class="row"><span class="lbl">時間帯</span><span id="timeChips"></span></div>
+<div class="row"><span class="lbl">雰囲気</span><span id="moodChips"></span></div>
+<main id="grid"></main>
+
+<div class="bar">
+  <div id="player"></div>
+  <div class="now"><div class="n" id="nowTitle">曲を選んでください</div><div class="s" id="nowSub">終わると次の曲へ自動で続きます</div></div>
+  <div class="ctl">
+    <button class="sm" id="prev">⏮</button>
+    <button id="pp">▶</button>
+    <button class="sm" id="next">⏭</button>
+    <button class="sm on" id="shuf" title="シャッフル">🔀</button>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <b>YouTubeの動画を追加</b>
+  <input id="fUrl" placeholder="YouTubeのURL">
+  <select id="fTime"><option>朝</option><option>昼</option><option>夕方</option><option>夜</option></select>
+  <input id="fMood" list="moods" placeholder="雰囲気(選ぶか、自由に入力)"><datalist id="moods"></datalist>
+  <div style="display:flex;gap:10px;justify-content:flex-end">
+    <button class="small" id="fCancel">キャンセル</button><button class="small" id="fOk">追加</button>
+  </div>
+</dialog>
+
+<script>
+// ★ ここを書き換えれば曲を追加・変更できます(画面の「＋追加」でもOK)
+const BASE = [
+  {id:"x8Zl7PH6bDM", title:"朝に聴き流したい、心地いい洋楽プレイリスト【洋楽R&B】", time:"朝", mood:"洋楽R&B"},
+  {id:"Ysa-qzvim-M", title:"リラックス＆リフレッシュ。心を整える洋楽プレイリスト", time:"昼", mood:"リラックス洋楽"},
+  {id:"SOxqs4JhD94", title:"秋が深まるほど聴きたくなる、余韻まで心地いいチルR&B(途中広告なし)", time:"夕方", mood:"チルR&B"},
+  {id:"mB9KZGNysPs", title:"過ぎゆく秋。冬までずっと浸っていたいチルR&B(途中広告なし)", time:"夜", mood:"チルR&B"},
+  // 追加分(途中広告なし・店舗向けと明記されているもの)
+  {id:"zbDw6DYsrZw", title:"カフェみたいな気分に♪ ポップでおしゃれな洋楽プレイリスト", time:"朝", mood:"カフェ洋楽"},
+  {id:"EGoTx07opb8", title:"おしゃれで心地いいR&B Mix(途中広告なし)", time:"昼", mood:"洋楽R&B"},
+  {id:"zvzqmZ-Jolk", title:"★広告なし★ 洋楽 店内BGM用8時間(著作権フリー)", time:"昼", mood:"カフェ洋楽"},
+  {id:"2PTB5ifaqAY", title:"カフェ・美容室におすすめ 店舗用ネオソウルBGM 1時間(商用利用可)", time:"昼", mood:"ネオソウル"},
+  {id:"tCl49yPK8Mo", title:"秋に聴きたい、ゆったり心地いいチルR&B(途中広告なし)", time:"夕方", mood:"チルR&B"},
+  {id:"IVG9rgePrxE", title:"★広告なし★ 洋楽 店内BGMに最適8時間連続再生(著作権フリー)", time:"夕方", mood:"ジャズバー"},
+  {id:"Ooz81q6NcZY", title:"一人時間が心地よくなる、ゆったり落ち着けるチルR&B(途中広告なし)", time:"夜", mood:"チルR&B"},
+  {id:"3pdqAZ0oFfM", title:"バーで流れる大人のラウンジBGM【冬の夜・チルアウト】", time:"夜", mood:"ラウンジ"},
+  // 追加分その2
+  {id:"37vJmdktMME", title:"24時間LIVE【広告なし】朝のボサノバ カフェ 優しい女性ボーカル", time:"朝", mood:"ボサノバ"},
+  {id:"6jhPg5AVqB0", title:"心地よく心温まるボサノバ カフェBGM 朝カフェ(途中広告なし)", time:"朝", mood:"ボサノバ"},
+  {id:"03CNeSxAoo0", title:"リラックスしたい夜に 優しいおしゃれな洋楽 ChillPop/CafeBGM", time:"昼", mood:"チルポップ"},
+  {id:"VwRD-TKDuWY", title:"ずっと聴いていたくなる チルでリラックスできる洋楽プレイリスト", time:"昼", mood:"チルポップ"},
+  {id:"1Zh8mhtzNlA", title:"最高におしゃれな洋楽MIX Chill & Relax / lofi", time:"昼", mood:"チルポップ"},
+  {id:"mvj_DOcyIO0", title:"低音が癖になる最高におしゃれなチルポップLofiプレイリスト", time:"昼", mood:"チルポップ"},
+  {id:"j81q5RQhwSQ", title:"ジャズ・ラウンジピアノ 長時間BGM(高音質リマスター)", time:"昼", mood:"ジャズバー"},
+  {id:"AduwOfLfekY", title:"AFTERGLOW | Relaxing R&B, Smooth Soul & Neo-Soul Playlist", time:"夕方", mood:"ネオソウル"},
+  {id:"81d0Q_iHLdY", title:"ホテルのラウンジで聞きたいオシャレすぎるジャズ", time:"夕方", mood:"ラウンジ"},
+  {id:"2pc9DFXXePw", title:"6 Hours of Luxury Hotel Lounge Jazz", time:"夕方", mood:"ラウンジ"},
+  {id:"NX2o0xWUMGI", title:"夜の時間が気持ちよくなる、チルなR&Bプレイリスト(途中広告なし)", time:"夜", mood:"チルR&B"},
+  {id:"xRa3b9sLExc", title:"静かな夜に、ゆったり余韻にひたるチルR&B", time:"夜", mood:"チルR&B"},
+  {id:"YSGp-Dj_ksY", title:"夜に聴きたい最高に心地いいChill R&B", time:"夜", mood:"チルR&B"},
+  {id:"0DJNOIac6Ho", title:"嫌なことを忘れたい時に聴く最高にムーディなR&B MIX", time:"夜", mood:"洋楽R&B"},
+  {id:"7B5ocpAvJvY", title:"深夜のバーで流れる、しっとり大人のChill R&B 全20曲", time:"夜", mood:"ネオソウル"},
+  {id:"lcEJt8PeoVE", title:"【24時間ライブ・途中広告なし】大人の夜 ホテルラウンジのテナーサックス", time:"夜", mood:"ラウンジ"},
+];
+const extra = JSON.parse(localStorage.getItem("salonExtra")||"[]");
+const ALL = [...BASE, ...extra];
+let fTime="すべて", fMood="すべて", queue=[], cur=-1, shuffle=true, yt, ready=false;
+
+const $ = s=>document.querySelector(s);
+const visible = ()=>ALL.filter(v=>(fTime==="すべて"||v.time===fTime)&&(fMood==="すべて"||v.mood===fMood));
+
+function chips(el, vals, get, set){
+  el.innerHTML="";
+  ["すべて",...vals].forEach(v=>{
+    const b=document.createElement("button");
+    b.className="chip"+(get()===v?" on":""); b.textContent=v;
+    b.onclick=()=>{set(v);render()}; el.append(b);
+  });
+}
+function render(){
+  chips($("#timeChips"),["朝","昼","夕方","夜"],()=>fTime,v=>fTime=v);
+  chips($("#moodChips"),[...new Set(ALL.map(v=>v.mood))],()=>fMood,v=>fMood=v);
+  const g=$("#grid"); g.innerHTML="";
+  visible().forEach(v=>{
+    const d=document.createElement("div");
+    d.className="card"+(queue[cur]?.id===v.id?" playing":"");
+    d.innerHTML=`<img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg"><div class="b"><div class="t"></div><div class="tags"><span class="tag">${v.time}</span><span class="tag"></span></div></div>`;
+    d.querySelector(".t").textContent=v.title; d.querySelectorAll(".tag")[1].textContent=v.mood;
+    if(v.x){const r=document.createElement("button");r.className="small";r.textContent="削除";r.style.cssText="margin:0 14px 12px";
+      r.onclick=e=>{e.stopPropagation();if(confirm("この曲をリストから削除しますか?")){extra.splice(extra.findIndex(z=>z.id===v.id),1);localStorage.setItem("salonExtra",JSON.stringify(extra));location.reload()}};d.append(r)}
+    d.onclick=()=>start(v.id); g.append(d);
+  });
+}
+function start(id){
+  queue=visible(); if(shuffle){queue=[...queue].sort(()=>Math.random()-.5)}
+  const i=queue.findIndex(v=>v.id===id); if(i>0){[queue[0],queue[i]]=[queue[i],queue[0]]}
+  cur=0; play();
+}
+function play(){
+  const v=queue[cur]; if(!v||!ready)return;
+  yt.loadVideoById(v.id);
+  $("#nowTitle").textContent=v.title; $("#nowSub").textContent=`${v.time} ・ ${v.mood}`; render();
+}
+function step(d){ if(!queue.length)return; cur=(cur+d+queue.length)%queue.length; play(); }
+
+function onYouTubeIframeAPIReady(){
+  yt=new YT.Player("player",{width:160,height:90,playerVars:{playsinline:1,rel:0},events:{
+    onReady:()=>ready=true,
+    onStateChange:e=>{
+      if(e.data===YT.PlayerState.ENDED) step(1);
+      $("#pp").textContent=e.data===YT.PlayerState.PLAYING?"⏸":"▶";
+    },
+    onError:()=>step(1) // 再生できない動画は自動で飛ばす
+  }});
+}
+$("#pp").onclick=()=>{ if(!ready)return; if(cur<0){const v=visible()[0]; v&&start(v.id); return}
+  yt.getPlayerState()===YT.PlayerState.PLAYING?yt.pauseVideo():yt.playVideo(); };
+$("#next").onclick=()=>step(1); $("#prev").onclick=()=>step(-1);
+$("#shuf").onclick=e=>{shuffle=!shuffle;e.target.classList.toggle("on",shuffle)};
+
+// 追加ダイアログ
+$("#addBtn").onclick=()=>{$("#moods").innerHTML=[...new Set(ALL.map(v=>v.mood))].map(m=>`<option value="${m}">`).join("");$("#dlg").showModal()};
+$("#fCancel").onclick=()=>$("#dlg").close();
+$("#fOk").onclick=async()=>{
+  const m=$("#fUrl").value.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/); if(!m)return alert("URLを確認してください");
+  let title=m[1];
+  try{const r=await fetch("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v="+m[1]); title=(await r.json()).title}catch(e){}
+  extra.push({x:true,id:m[1],title,time:$("#fTime").value,mood:$("#fMood").value||"その他"});
+  localStorage.setItem("salonExtra",JSON.stringify(extra)); location.reload();
+};
+const s=document.createElement("script"); s.src="https://www.youtube.com/iframe_api"; document.head.append(s);
+render();
+</script>
+</body>
+</html>
